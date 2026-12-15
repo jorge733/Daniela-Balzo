@@ -1,8 +1,7 @@
 /* Mercado Pago (API REST) y registro de compras.
    Sin MP_ACCESS_TOKEN y con emuladores, los pagos se simulan (ver /api/simular-pago). */
 import crypto from 'node:crypto';
-import { FieldValue } from 'firebase-admin/firestore';
-import { auth, db, EMULADOR } from './firebase.js';
+import { auth, db, EMULADOR, FieldValue } from './firebase.js';
 import { avisarVenta } from './aviso.js';
 
 const API = 'https://api.mercadopago.com';

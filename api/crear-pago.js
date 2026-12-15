@@ -2,8 +2,7 @@
    Curso online o patrón en PDF:  { curso }  (con sesión iniciada; da acceso al aula)
    Clase presencial:  { clase, nombre, correo, telefono, nota }  (sin cuenta; queda como inscripción)
    El precio siempre sale de Firestore o de los valores originales, nunca del navegador. */
-import { FieldValue } from 'firebase-admin/firestore';
-import { db, usuarioDe } from './_lib/firebase.js';
+import { db, usuarioDe, FieldValue } from './_lib/firebase.js';
 import { crearPreferencia } from './_lib/mercadopago.js';
 import { clasePresencial, enlaceClase } from './_lib/presenciales.js';
 import { json, error, cuerpo, sitio } from './_lib/util.js';

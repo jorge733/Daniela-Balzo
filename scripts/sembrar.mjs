@@ -5,7 +5,7 @@ process.env.FIREBASE_AUTH_EMULATOR_HOST ||= '127.0.0.1:9099';
 process.env.FIREBASE_STORAGE_EMULATOR_HOST ||= '127.0.0.1:9199';
 process.env.GCLOUD_PROJECT ||= 'demo-negramora';
 
-const { auth, db, bucket } = await import('../api/_lib/firebase.js');
+const { auth, db, bucket } = await import('./firebase-admin.mjs');
 
 // Cuentas solo para los emuladores (no existen en Firebase real)
 const PANEL = { email: 'panel@prueba.test', password: 'prueba123', displayName: 'Daniela (prueba)' };

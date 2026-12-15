@@ -12,7 +12,7 @@ if (!correo) {
   console.error('Indica el correo: node scripts/crear-admin.mjs correo@ejemplo.cl');
   process.exit(1);
 }
-const { auth, db } = await import('../api/_lib/firebase.js');
+const { auth, db } = await import('./firebase-admin.mjs');
 const u = await auth.getUserByEmail(correo);
 await auth.setCustomUserClaims(u.uid, { ...u.customClaims, admin: true }); // para las reglas de Storage
 await db.doc(`admins/${u.uid}`).set({ correo: u.email, creado: new Date() });
