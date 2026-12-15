@@ -9,3 +9,4 @@ compatibility_flags = ["nodejs_compat"]
 [vars]
 SUPABASE_URL = "https://kszelcuianhmwmnglbow.supabase.co"
 AVISO_CORREO = "moradenegro@gmail.com"
+AVISO_REMITENTE = "Negra Mora <avisos@negramora.cl>"
