@@ -38,14 +38,11 @@
 
   const script = document.currentScript;
   if (document.querySelector('[data-galeria]:not([data-galeria="propia"])')) {
-    import(new URL('config.js', script.src)).then(async ({ FIREBASE, EMULADORES }) => {
-      const base = EMULADORES ? 'http://127.0.0.1:8080' : 'https://firestore.googleapis.com';
-      const r = await fetch(`${base}/v1/projects/${FIREBASE.projectId}/databases/(default)/documents/sitio/galerias`);
-      const campos = r.ok ? (await r.json()).fields || {} : {};
+    import(new URL('config.js', script.src)).then(async ({ leerSitio }) => {
+      const datos = (await leerSitio('galerias')) || {};
       const nuevas = {};
-      Object.keys(campos).forEach(k => {
-        const lista = campos[k].arrayValue;
-        if (lista) nuevas[k] = (lista.values || []).map(v => v.stringValue).filter(Boolean);
+      Object.keys(datos).forEach(k => {
+        if (Array.isArray(datos[k])) nuevas[k] = datos[k].filter(f => typeof f === 'string' && f);
       });
       guardadas = nuevas;
       try { sessionStorage.setItem('nm_galerias', JSON.stringify(nuevas)); } catch (e) {}

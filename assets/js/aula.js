@@ -55,6 +55,40 @@ function login() {
   };
 }
 
+// Llegando desde el correo de "¿Olvidaste tu contraseña?": la sesión ya está iniciada y falta elegir la nueva.
+function nuevaClave() {
+  main.innerHTML = `
+  <section class="banda banda-lila">
+    <div class="wrap" style="max-width: 460px">
+      <h1>Crea tu nueva contraseña</h1>
+      <form class="form" id="f-clave">
+        <label>Contraseña nueva<input id="c-clave" type="password" autocomplete="new-password" minlength="6" required></label>
+        <label>Repítela<input id="c-clave2" type="password" autocomplete="new-password" minlength="6" required></label>
+        <p class="error" id="c-error" role="alert"></p>
+        <button class="btn" type="submit">Guardar contraseña</button>
+      </form>
+    </div>
+  </section>`;
+  const error = document.getElementById('c-error');
+  document.getElementById('f-clave').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const clave = document.getElementById('c-clave').value;
+    if (clave !== document.getElementById('c-clave2').value) { error.textContent = 'Las dos contraseñas no coinciden.'; return; }
+    const boton = e.target.querySelector('[type=submit]');
+    boton.disabled = true;
+    error.textContent = '';
+    try {
+      await nube.cambiarClave(clave);
+      history.replaceState(null, '', 'aula');
+      params.delete('clave');
+      render();
+    } catch (err) {
+      error.textContent = nube.mensajeError(err);
+      boton.disabled = false;
+    }
+  });
+}
+
 const avance = (prog, c) => {
   const hechas = prog[c.id] || [];
   return c.lecciones.length ? Math.round(100 * hechas.filter(i => i < c.lecciones.length).length / c.lecciones.length) : 0;
@@ -235,7 +269,7 @@ function verCurso(u, c, prog, i) {
     if (e.target.checked && k < 0) hechas.push(i);
     if (!e.target.checked && k >= 0) hechas.splice(k, 1);
     try {
-      await nube.guardarAvance(c.id, hechas, u);
+      await nube.guardarAvance(c.id, hechas);
       verCurso(u, c, prog, i);
     } catch (err) {
       error.textContent = 'No se pudo guardar tu avance. Revisa tu conexión.';
@@ -303,6 +337,7 @@ async function render() {
   cargando();
   const u = await nube.usuarioListo();
   if (!u) return login();
+  if (params.get('clave') === 'nueva' || await nube.vieneARecuperar()) return nuevaClave();
   const aviso = await confirmarRegreso();
   const [ids, prog] = await Promise.all([nube.misCursos(u), nube.progreso(u)]);
   const cursos = (await Promise.all(ids.map(nube.curso))).filter(Boolean);
