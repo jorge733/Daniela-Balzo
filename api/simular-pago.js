@@ -14,7 +14,7 @@ const pagina = (ref) => `<!doctype html><html lang="es"><meta charset="utf-8">
 </body></html>`;
 
 export async function GET(request) {
-  if (!SIMULADO) return new Response('No disponible', { status: 404 });
+  if (!SIMULADO()) return new Response('No disponible', { status: 404 });
   const url = new URL(request.url);
   const ref = url.searchParams.get('ref') || '';
   const resultado = url.searchParams.get('resultado');

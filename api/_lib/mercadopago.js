@@ -5,7 +5,7 @@ import { auth, db, EMULADOR, FieldValue } from './firebase.js';
 import { avisarVenta } from './aviso.js';
 
 const API = 'https://api.mercadopago.com';
-export const SIMULADO = !process.env.MP_ACCESS_TOKEN && EMULADOR;
+export const SIMULADO = () => !process.env.MP_ACCESS_TOKEN && EMULADOR();
 
 async function mp(ruta, opciones = {}) {
   if (!process.env.MP_ACCESS_TOKEN) throw new Error('Falta MP_ACCESS_TOKEN');
@@ -35,7 +35,7 @@ export const ficha = (curso) => curso.tipo === 'patron' ? 'patron' : 'curso';
 export async function crearPreferencia({ curso, usuario, clase, inscripcion, nombre, correo, base }) {
   const item = curso || clase;
   const ref = curso ? referencia(usuario.uid, curso.id, curso.precio) : ['insc', inscripcion, clase.precio].join('|');
-  if (SIMULADO) {
+  if (SIMULADO()) {
     return `${base}/api/simular-pago?ref=${encodeURIComponent(ref)}`;
   }
   const volver = curso
@@ -59,7 +59,7 @@ export async function crearPreferencia({ curso, usuario, clase, inscripcion, nom
 
 /** Datos del pago desde Mercado Pago (o desde la simulación local). */
 export async function obtenerPago(id) {
-  if (SIMULADO) {
+  if (SIMULADO()) {
     const d = await db.collection('_pagos_simulados').doc(String(id)).get();
     if (!d.exists) throw new Error('Pago simulado no encontrado');
     return d.data();

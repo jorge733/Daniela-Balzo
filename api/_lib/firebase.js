@@ -9,7 +9,8 @@
 
 const env = (k) => (typeof process !== 'undefined' && process.env?.[k]) || undefined;
 
-export const EMULADOR = !!env('FIRESTORE_EMULATOR_HOST');
+// Se calcula en cada uso: en Cloudflare las variables llegan con la petición (ver functions/api/_middleware.js).
+export const EMULADOR = () => !!env('FIRESTORE_EMULATOR_HOST');
 
 // ---------- Cuenta de servicio y token de acceso ----------
 
@@ -27,8 +28,8 @@ function cuenta() {
   }
 }
 
-const PROYECTO = () => EMULADOR ? (env('GCLOUD_PROJECT') || 'demo-negramora') : cuenta().project_id;
-const BUCKET = () => env('FIREBASE_STORAGE_BUCKET') || (EMULADOR ? `${PROYECTO()}.appspot.com` : `${PROYECTO()}.firebasestorage.app`);
+const PROYECTO = () => EMULADOR() ? (env('GCLOUD_PROJECT') || 'demo-negramora') : cuenta().project_id;
+const BUCKET = () => env('FIREBASE_STORAGE_BUCKET') || (EMULADOR() ? `${PROYECTO()}.appspot.com` : `${PROYECTO()}.firebasestorage.app`);
 
 const b64url = (datos) => {
   const bytes = typeof datos === 'string' ? new TextEncoder().encode(datos) : new Uint8Array(datos);
@@ -51,7 +52,7 @@ async function firmar(texto) {
 
 let tokenCache = { valor: '', vence: 0 };
 async function tokenAcceso() {
-  if (EMULADOR) return 'owner'; // los emuladores aceptan "owner" como administrador
+  if (EMULADOR()) return 'owner'; // los emuladores aceptan "owner" como administrador
   if (tokenCache.vence > Date.now() + 60_000) return tokenCache.valor;
   const c = cuenta();
   const ahora = Math.floor(Date.now() / 1000);
@@ -89,7 +90,7 @@ async function google(url, opciones = {}) {
 const SERVER_TIMESTAMP = Symbol('serverTimestamp');
 export const FieldValue = { serverTimestamp: () => SERVER_TIMESTAMP };
 
-const raizFirestore = () => (EMULADOR ? `http://${env('FIRESTORE_EMULATOR_HOST')}` : 'https://firestore.googleapis.com')
+const raizFirestore = () => (EMULADOR() ? `http://${env('FIRESTORE_EMULATOR_HOST')}` : 'https://firestore.googleapis.com')
   + `/v1/projects/${PROYECTO()}/databases/(default)`;
 const nombreDoc = (ruta) => `projects/${PROYECTO()}/databases/(default)/documents/${ruta}`;
 
@@ -211,7 +212,7 @@ export const db = {
 
 // ---------- Authentication ----------
 
-const raizAuth = () => EMULADOR ? `http://${env('FIREBASE_AUTH_EMULATOR_HOST')}/identitytoolkit.googleapis.com` : 'https://identitytoolkit.googleapis.com';
+const raizAuth = () => EMULADOR() ? `http://${env('FIREBASE_AUTH_EMULATOR_HOST')}/identitytoolkit.googleapis.com` : 'https://identitytoolkit.googleapis.com';
 
 export const auth = {
   /** Nombre y correo de una cuenta (como firebase-admin: falla si no existe). */
@@ -245,10 +246,12 @@ export async function verificarToken(token) {
   const datos = JSON.parse(new TextDecoder().decode(desdeB64url(p)));
   const proyecto = PROYECTO();
   const ahora = Date.now() / 1000;
-  if (datos.aud !== proyecto || datos.iss !== 'https://securetoken.google.com/' + proyecto) throw new Error('Token de otro proyecto');
+  if (datos.aud !== proyecto || datos.iss !== 'https://securetoken.google.com/' + proyecto) {
+    throw new Error(`Token del proyecto "${datos.aud}", pero la cuenta de servicio es de "${proyecto}"`);
+  }
   if (!(datos.exp > ahora) || !(datos.iat <= ahora + 300) || !(datos.auth_time <= ahora + 300)) throw new Error('Token vencido');
   if (typeof datos.sub !== 'string' || !datos.sub || datos.sub.length > 128) throw new Error('Token sin usuario');
-  if (!EMULADOR) { // el emulador de Auth entrega tokens sin firma
+  if (!EMULADOR()) { // el emulador de Auth entrega tokens sin firma
     if (cabecera.alg !== 'RS256') throw new Error('Token con algoritmo inválido');
     const llave = await llavePublica(cabecera.kid);
     if (!llave || !await crypto.subtle.verify('RSASSA-PKCS1-v1_5', llave, desdeB64url(firma), new TextEncoder().encode(h + '.' + p))) {
@@ -262,7 +265,10 @@ export async function verificarToken(token) {
 export async function usuarioDe(request) {
   const token = (request.headers.get('authorization') || '').replace(/^Bearer /, '');
   if (!token) return null;
-  try { return await verificarToken(token); } catch (e) { return null; }
+  try { return await verificarToken(token); } catch (e) {
+    console.warn('Sesión rechazada:', e.message); // sin el token: solo el motivo
+    return null;
+  }
 }
 
 // ---------- Storage ----------
@@ -271,7 +277,7 @@ const codificar = (s) => encodeURIComponent(s).replace(/[!'()*]/g, c => '%' + c.
 
 /** Enlace temporal de lectura a un archivo de Storage (firma V4, como getSignedUrl de firebase-admin). */
 export async function enlaceArchivo(ruta, segundos) {
-  if (EMULADOR) return enlaceEmulador(ruta);
+  if (EMULADOR()) return enlaceEmulador(ruta);
   const c = cuenta();
   const fecha = new Date().toISOString().replace(/[-:]|\.\d{3}/g, ''); // 20261215T180000Z
   const alcance = `${fecha.slice(0, 8)}/auto/storage/goog4_request`;
