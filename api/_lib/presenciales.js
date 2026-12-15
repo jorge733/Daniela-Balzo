@@ -1,6 +1,6 @@
-/* Clases presenciales para cobrarlas: lo guardado en el panel (sitio/presenciales)
+/* Clases presenciales para cobrarlas: lo guardado en el panel (tabla sitio, id presenciales)
    o, si Daniela nunca lo cambió, los valores originales de assets/js/datos.js. */
-import { db } from './firebase.js';
+import { sitio } from './supabase.js';
 
 let originales;
 
@@ -17,8 +17,7 @@ async function presencialesOriginales() {
 
 /** Clase visible por id, o null. */
 export async function clasePresencial(id) {
-  const d = await db.doc('sitio/presenciales').get();
-  const lista = (d.exists && d.data().lista) || await presencialesOriginales();
+  const lista = (await sitio('presenciales'))?.lista || await presencialesOriginales();
   return lista.find(c => c.id === id && c.visible !== false) || null;
 }
 

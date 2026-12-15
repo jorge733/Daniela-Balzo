@@ -1,7 +1,7 @@
-/* GET /api/simular-pago?ref=...  (solo en local, sin credenciales de Mercado Pago)
-   Reemplaza el checkout para probar la compra completa con los emuladores. */
-import { db } from './_lib/firebase.js';
-import { SIMULADO, registrarPago, ficha } from './_lib/mercadopago.js';
+/* GET /api/simular-pago?ref=...  (solo en localhost, sin credenciales de Mercado Pago y con SIMULAR_PAGOS=1)
+   Reemplaza el checkout para probar la compra completa en local. */
+import { leerUna } from './_lib/supabase.js';
+import { SIMULADO, guardarSimulado, registrarPago, ficha } from './_lib/mercadopago.js';
 import { sitio } from './_lib/util.js';
 
 const pagina = (ref) => `<!doctype html><html lang="es"><meta charset="utf-8">
@@ -14,7 +14,7 @@ const pagina = (ref) => `<!doctype html><html lang="es"><meta charset="utf-8">
 </body></html>`;
 
 export async function GET(request) {
-  if (!SIMULADO()) return new Response('No disponible', { status: 404 });
+  if (!SIMULADO(request)) return new Response('No disponible', { status: 404 });
   const url = new URL(request.url);
   const ref = url.searchParams.get('ref') || '';
   const resultado = url.searchParams.get('resultado');
@@ -24,16 +24,16 @@ export async function GET(request) {
 
   const base = sitio(request);
   // Clase presencial: "insc|inscripcionId|precio"
-  const insc = ref.startsWith('insc|') ? (await db.collection('inscripciones').doc(curso).get()).data() : null;
+  const insc = ref.startsWith('insc|') ? await leerUna('inscripciones', { id: curso }, 'volver') : null;
   if (ref.startsWith('insc|') && !insc) return new Response('Inscripción no encontrada', { status: 404 });
   if (resultado !== 'approved') {
     if (insc) return Response.redirect(`${base}/${insc.volver}${insc.volver.includes('?') ? '&' : '?'}pago=error`, 302);
-    const doc = await db.collection('cursos').doc(curso).get();
-    return Response.redirect(`${base}/${ficha(doc.data() || {})}?id=${encodeURIComponent(curso)}&pago=error`, 302);
+    const fila = await leerUna('cursos', { id: curso }, 'datos');
+    return Response.redirect(`${base}/${ficha(fila?.datos || {})}?id=${encodeURIComponent(curso)}&pago=error`, 302);
   }
   const id = String(Date.now());
   const pago = { id, status: 'approved', external_reference: ref, currency_id: 'CLP', transaction_amount: Number(precio), payment_method_id: 'simulado' };
-  await db.collection('_pagos_simulados').doc(id).set(pago);
+  guardarSimulado(pago);
   await registrarPago(pago); // hace lo mismo que el webhook
   if (insc) return Response.redirect(`${base}/inscripcion?id=${encodeURIComponent(curso)}&payment_id=${id}&status=approved`, 302);
   return Response.redirect(`${base}/aula?pago=ok&curso=${encodeURIComponent(curso)}&payment_id=${id}&status=approved`, 302);

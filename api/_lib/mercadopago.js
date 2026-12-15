@@ -1,11 +1,16 @@
 /* Mercado Pago (API REST) y registro de compras.
-   Sin MP_ACCESS_TOKEN y con emuladores, los pagos se simulan (ver /api/simular-pago). */
+   En local, sin MP_ACCESS_TOKEN y con SIMULAR_PAGOS=1, los pagos se simulan (ver /api/simular-pago). */
 import crypto from 'node:crypto';
-import { auth, db, EMULADOR, FieldValue } from './firebase.js';
+import { leerUna, rpc, cuentaPorId } from './supabase.js';
 import { avisarVenta } from './aviso.js';
 
 const API = 'https://api.mercadopago.com';
-export const SIMULADO = () => !process.env.MP_ACCESS_TOKEN && EMULADOR();
+/** Pagos simulados: solo en local (localhost), sin credenciales de Mercado Pago y con SIMULAR_PAGOS=1. */
+export const SIMULADO = (request) => !process.env.MP_ACCESS_TOKEN && process.env.SIMULAR_PAGOS === '1'
+  && ['localhost', '127.0.0.1'].includes(new URL(request.url).hostname);
+// Los pagos simulados viven en memoria mientras corre el servidor local.
+const simulados = new Map();
+export const guardarSimulado = (pago) => simulados.set(String(pago.id), pago);
 
 async function mp(ruta, opciones = {}) {
   if (!process.env.MP_ACCESS_TOKEN) throw new Error('Falta MP_ACCESS_TOKEN');
@@ -32,10 +37,10 @@ export function leerReferencia(ref) {
 export const ficha = (curso) => curso.tipo === 'patron' ? 'patron' : 'curso';
 
 /** Crea la preferencia de pago y devuelve la URL del checkout (curso online o clase presencial). */
-export async function crearPreferencia({ curso, usuario, clase, inscripcion, nombre, correo, base }) {
+export async function crearPreferencia({ curso, usuario, clase, inscripcion, nombre, correo, base, request }) {
   const item = curso || clase;
   const ref = curso ? referencia(usuario.uid, curso.id, curso.precio) : ['insc', inscripcion, clase.precio].join('|');
-  if (SIMULADO()) {
+  if (SIMULADO(request)) {
     return `${base}/api/simular-pago?ref=${encodeURIComponent(ref)}`;
   }
   const volver = curso
@@ -58,11 +63,11 @@ export async function crearPreferencia({ curso, usuario, clase, inscripcion, nom
 }
 
 /** Datos del pago desde Mercado Pago (o desde la simulación local). */
-export async function obtenerPago(id) {
-  if (SIMULADO()) {
-    const d = await db.collection('_pagos_simulados').doc(String(id)).get();
-    if (!d.exists) throw new Error('Pago simulado no encontrado');
-    return d.data();
+export async function obtenerPago(id, request) {
+  if (SIMULADO(request)) {
+    const pago = simulados.get(String(id));
+    if (!pago) throw new Error('Pago simulado no encontrado');
+    return pago;
   }
   return mp('/v1/payments/' + encodeURIComponent(id));
 }
@@ -81,62 +86,41 @@ export async function registrarPago(pago) {
   }
   if (ref.inscripcion) return registrarInscripcion(pago, ref);
 
-  const cursoDoc = await db.collection('cursos').doc(ref.curso).get();
-  const usuario = await auth.getUser(ref.uid).catch(() => null);
-  const ventaRef = db.collection('ventas').doc(String(pago.id));
-  const accesoRef = db.collection('accesos').doc(ref.uid);
-
-  let venta = null; // solo si esta llamada registró la venta (el webhook y la vuelta pueden llegar juntos)
-  await db.runTransaction(async (tx) => {
-    venta = null;
-    if ((await tx.get(ventaRef)).exists) return;
-    venta = {
-      ...(cursoDoc.data()?.tipo === 'patron' ? { tipo: 'patron' } : {}),
-      fecha: FieldValue.serverTimestamp(),
-      uid: ref.uid,
-      nombre: usuario?.displayName || '',
-      correo: usuario?.email || pago.payer?.email || '',
-      curso: ref.curso,
-      titulo: cursoDoc.exists ? cursoDoc.data().titulo : ref.curso,
-      monto: Number(pago.transaction_amount),
-      neto: Number(pago.transaction_details?.net_received_amount ?? pago.transaction_amount),
-      medio: pago.payment_method_id || ''
-    };
-    tx.set(ventaRef, venta);
-    tx.set(accesoRef, { cursos: { [ref.curso]: true } }, { merge: true });
-  });
-  if (venta) await avisarVenta(venta);
+  const [cursoFila, usuario] = await Promise.all([leerUna('cursos', { id: ref.curso }, 'datos'), cuentaPorId(ref.uid)]);
+  const datos = cursoFila?.datos || {};
+  const venta = {
+    id: String(pago.id),
+    ...(datos.tipo === 'patron' ? { tipo: 'patron' } : {}),
+    uid: ref.uid,
+    nombre: usuario?.nombre || '',
+    correo: usuario?.email || pago.payer?.email || '',
+    curso: ref.curso,
+    titulo: datos.titulo || ref.curso,
+    monto: Number(pago.transaction_amount),
+    neto: Number(pago.transaction_details?.net_received_amount ?? pago.transaction_amount),
+    medio: pago.payment_method_id || ''
+  };
+  // Registra la venta y da el acceso en una sola operación; true solo la primera vez
+  // (el webhook y la vuelta de Mercado Pago pueden llegar juntos).
+  if (await rpc('registrar_venta_curso', { p_venta: venta })) await avisarVenta(venta);
   return { estado: 'approved', curso: ref.curso, uid: ref.uid };
 }
 
 async function registrarInscripcion(pago, ref) {
-  const inscRef = db.collection('inscripciones').doc(ref.inscripcion);
-  const ventaRef = db.collection('ventas').doc(String(pago.id));
-  let insc, venta = null;
-  await db.runTransaction(async (tx) => {
-    venta = null;
-    const d = await tx.get(inscRef);
-    if (!d.exists) throw new Error('Inscripción no encontrada: ' + ref.inscripcion);
-    insc = d.data();
-    if ((await tx.get(ventaRef)).exists) return;
-    venta = {
-      tipo: 'presencial',
-      fecha: FieldValue.serverTimestamp(),
-      inscripcion: ref.inscripcion,
-      nombre: insc.nombre,
-      correo: insc.correo || pago.payer?.email || '',
-      telefono: insc.telefono || '',
-      nota: insc.nota || '',
-      curso: insc.clase,
-      titulo: insc.titulo,
-      monto: Number(pago.transaction_amount),
-      neto: Number(pago.transaction_details?.net_received_amount ?? pago.transaction_amount),
-      medio: pago.payment_method_id || ''
-    };
-    tx.set(ventaRef, venta);
-    tx.update(inscRef, { estado: 'pagada', pago: String(pago.id), pagada: FieldValue.serverTimestamp() });
+  const monto = Number(pago.transaction_amount);
+  const r = await rpc('registrar_venta_inscripcion', {
+    p_pago: String(pago.id), p_inscripcion: ref.inscripcion, p_monto: monto,
+    p_neto: Number(pago.transaction_details?.net_received_amount ?? monto),
+    p_medio: pago.payment_method_id || '', p_correo: pago.payer?.email || ''
   });
-  if (venta) await avisarVenta(venta);
+  const insc = r.inscripcion;
+  if (r.nueva) {
+    await avisarVenta({
+      tipo: 'presencial', inscripcion: ref.inscripcion, nombre: insc.nombre, correo: insc.correo || pago.payer?.email || '',
+      telefono: insc.telefono || '', nota: insc.nota || '', curso: insc.clase, titulo: insc.titulo,
+      monto, neto: Number(pago.transaction_details?.net_received_amount ?? monto), medio: pago.payment_method_id || ''
+    });
+  }
   return { estado: 'approved', clase: insc.clase, titulo: insc.titulo, nombre: insc.nombre };
 }
 
