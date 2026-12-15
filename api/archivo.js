@@ -7,7 +7,7 @@ const HORAS = 4;
 
 export async function POST(request) {
   const usuario = await usuarioDe(request);
-  if (!usuario) return error('Inicia sesión.', 401);
+  if (!usuario) return error('Inicia sesión.' + (new URL(request.url).hostname.endsWith('.pages.dev') && request.motivoRechazo ? ` [${request.motivoRechazo}]` : ''), 401); // TEMPORAL
   const { curso, ruta } = await cuerpo(request);
   if (typeof curso !== 'string' || typeof ruta !== 'string') return error('Datos inválidos.');
 
