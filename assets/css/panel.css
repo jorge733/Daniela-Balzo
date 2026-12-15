@@ -225,3 +225,5 @@ body[data-pagina="panel"] .pie { display: none; }
 .ventas li > div:nth-child(2) .estado { justify-self: start; margin-bottom: 2px; }
 .venta-coordinar { grid-column: 1 / -1; display: flex !important; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; border-top: 1px solid var(--linea); padding-top: 10px; }
 .venta-coordinar p { margin: 0; font-size: .95rem; flex: 1 1 260px; }
+.producto-editar .clase-cabeza h3 { font-size: 1.15rem; }
+.panel-titulo .contador { font: 600 .95rem var(--f-texto); font-stretch: 100%; color: var(--gris); margin-left: 6px; }
