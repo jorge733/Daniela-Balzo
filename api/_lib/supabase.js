@@ -99,7 +99,6 @@ export async function usuarioDe(request) {
   if (!token) return null;
   try { return await verificarToken(token); } catch (e) {
     console.warn('Sesión rechazada:', e.message); // sin el token: solo el motivo
-    request.motivoRechazo = e.message; // TEMPORAL: diagnóstico en vistas previas
     return null;
   }
 }
