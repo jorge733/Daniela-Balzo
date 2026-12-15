@@ -63,9 +63,9 @@ const cuenta = (u) => ({ uid: u.id, email: u.email, nombre: u.user_metadata?.nom
 let llavesCache = { llaves: {}, vence: 0 };
 async function llavePublica(kid) {
   if (!llavesCache.llaves[kid] || llavesCache.vence < Date.now()) {
-    const { url } = conexion();
-    const r = await fetch(`${url}/auth/v1/.well-known/jwks.json`);
-    if (!r.ok) throw new Error('No se pudieron leer las llaves de Supabase Auth');
+    const { url, cabeceras } = conexion();
+    const r = await fetch(`${url}/auth/v1/.well-known/jwks.json`, { headers: cabeceras });
+    if (!r.ok) throw new Error(`No se pudieron leer las llaves de Supabase Auth (${r.status})`);
     const { keys } = await r.json();
     llavesCache = { llaves: Object.fromEntries(keys.map(k => [k.kid, k])), vence: Date.now() + 10 * 60 * 1000 };
   }
