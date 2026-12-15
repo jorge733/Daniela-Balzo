@@ -10,3 +10,7 @@ README.md
 !.env.example
 cuenta-servicio*.json
 *.pem
+functions/
+_headers
+wrangler.toml
+.nvmrc
