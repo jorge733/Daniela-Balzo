@@ -10,9 +10,13 @@
     "emuladores": "firebase emulators:start --project demo-negramora --import=.emuladores --export-on-exit=.emuladores",
     "sembrar": "node scripts/sembrar.mjs",
     "dev": "node scripts/dev.mjs",
-    "admin": "node scripts/crear-admin.mjs --emuladores"
+    "admin": "node scripts/crear-admin.mjs --emuladores",
+    "dev:vercel": "node scripts/dev-vercel.mjs"
   },
   "dependencies": {
     "firebase-admin": "13.10.0"
+  },
+  "devDependencies": {
+    "wrangler": "4.173.1"
   }
 }

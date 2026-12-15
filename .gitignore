@@ -12,3 +12,4 @@ scripts/.compartir.png
 dist/
 .wrangler/
 functions/_generado/
+.dev.vars

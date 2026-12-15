@@ -11,8 +11,9 @@ const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(RAIZ, 'dist');
 const SUELTOS = ['robots.txt', 'sitemap.xml', '_headers'];
 
-await fs.rm(DIST, { recursive: true, force: true });
-await fs.mkdir(DIST);
+// Se vacía dist/ sin borrar la carpeta, para que npm run dev (wrangler) la siga viendo.
+await fs.mkdir(DIST, { recursive: true });
+for (const a of await fs.readdir(DIST)) await fs.rm(path.join(DIST, a), { recursive: true, force: true });
 const archivos = (await fs.readdir(RAIZ)).filter(a => a.endsWith('.html') || SUELTOS.includes(a));
 for (const a of archivos) await fs.copyFile(path.join(RAIZ, a), path.join(DIST, a));
 await fs.cp(path.join(RAIZ, 'assets'), path.join(DIST, 'assets'), { recursive: true });

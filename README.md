@@ -22,7 +22,7 @@ Prototipo del nuevo sitio web de **Daniela Balzo** (Negra Mora Diseños): clases
 - **Firestore**: cursos y patrones (los patrones van en `cursos` con `tipo: "patron"`, varias `fotos` y su PDF en `materiales`; así comparten compra, acceso, aula y enlaces de descarga), textos y fotos editables de cada página (`sitio/textos`: en el HTML van marcados con `data-texto` y el panel lee de ahí el valor original), galerías del portafolio (`sitio/galerias`), clases presenciales y talleres (`sitio/presenciales`, `sitio/talleres`), accesos, avance y ventas. Las reglas están en `firestore.rules`.
 - **Firebase Storage**: videos y materiales. Solo Daniela sube; las alumnas los ven con un enlace temporal (4 horas) que entrega `/api/archivo` después de revisar que compraron el curso. Reglas en `storage.rules`.
 - **Pagos**: los cursos online se compran con cuenta (dan acceso al aula). Las clases presenciales se pagan sin cuenta: quien se inscribe deja nombre, correo y WhatsApp, queda en `inscripciones/` y la venta aparece en el panel con un botón para coordinar el horario. El precio lo pone siempre el servidor (lo guardado en el panel o los valores de `assets/js/datos.js`).
-- **Vercel Functions** (`/api`): crean el pago en Mercado Pago, reciben la notificación (webhook), confirman el pago al volver y firman los enlaces de los videos. Las compras solo las escribe el servidor.
+- **Funciones del servidor** (`/api`, en Cloudflare Pages Functions y, mientras dure la migración, también en Vercel): crean el pago en Mercado Pago, reciben la notificación (webhook), confirman el pago al volver y firman los enlaces de los videos. Las compras solo las escribe el servidor.
 - **Correos de cada venta**: cada venta nueva (curso online o inscripción a clase) le llega a Daniela por correo con los datos de quien pagó, y quien pagó recibe un correo de confirmación (si lo responde, le llega a Daniela). Se envían con Resend (`api/_lib/aviso.js`). Sin `RESEND_API_KEY` solo quedan en el registro de la función.
 
 ## Probarlo en local
@@ -33,8 +33,10 @@ Necesita Node 24, Java 21 (para los emuladores) y `firebase-tools`.
 npm install
 npm run emuladores   # terminal 1: Auth, Firestore y Storage en local (UI en http://localhost:4000)
 npm run sembrar      # una vez: cursos de ejemplo y cuentas de prueba
-npm run dev          # terminal 2: sitio y /api en http://localhost:5173
+npm run dev          # terminal 2: sitio y /api con Cloudflare (wrangler) en http://localhost:5173
 ```
+
+`npm run dev` arma `dist/` (lo mismo que se publica en Cloudflare Pages) y lo vuelve a armar al guardar cambios en las páginas o en `assets/`. Para probar con credenciales reales (por ejemplo, las de prueba de Mercado Pago), ponerlas en un archivo `.dev.vars` con el formato de `.env.example` (no se sube al repositorio). Mientras el sitio siga en Vercel, `npm run dev:vercel` levanta el servidor anterior, que imita a Vercel con Node.
 
 Cuentas de prueba (solo existen en los emuladores): `panel@prueba.test` y `alumna@prueba.test`, contraseña `prueba123`.
 Sin credenciales de Mercado Pago, el pago se simula con `/api/simular-pago` (solo funciona con emuladores).
@@ -53,8 +55,9 @@ Sin credenciales de Mercado Pago, el pago se simula con `/api/simular-pago` (sol
 ## Estructura
 
 ```
-api/                   Funciones de Vercel (Mercado Pago y enlaces de archivos)
-  _lib/                firebase-admin, Mercado Pago y utilidades
+api/                   Funciones del servidor (Mercado Pago y enlaces de archivos)
+  _lib/                Firebase por REST (sirve en Cloudflare), Mercado Pago y utilidades
+functions/api/         Rutas de Cloudflare Pages: llaman a las funciones de api/
 assets/
   css/styles.css       Estilos (paleta y tipografía del sitio original)
   img/                 Fotos del sitio de Wix, optimizadas para web
@@ -68,7 +71,7 @@ assets/
   js/tienda.js         Ficha de curso o patrón y compra
   js/aula.js           Aula virtual
   js/panel.js          Panel de administración
-scripts/               Servidor local, datos de prueba y alta de administradoras
+scripts/               Compilación para Cloudflare, servidor local, datos de prueba y alta de administradoras
 firestore.rules        Reglas de la base de datos
 storage.rules          Reglas de los archivos
 ```
