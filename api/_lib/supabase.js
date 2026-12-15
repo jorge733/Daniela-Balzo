@@ -1,7 +1,7 @@
 /* Supabase para las funciones del servidor, solo con fetch: funciona en Cloudflare, en Vercel y en Node.
    Usa la clave secreta (SUPABASE_SECRET_KEY), que no pasa por las reglas de acceso: nunca va al navegador.
    - leer / insertar / rpc: tablas y funciones de la base de datos (API REST de Supabase).
-   - usuarioDe: revisa el token de sesión que manda el navegador.
+   - usuarioDe: revisa la firma y la vigencia del token de sesión que manda el navegador.
    - cuentaPorId: nombre y correo de una cuenta.
    - enlaceArchivo: enlace temporal a un video o PDF del bucket privado. */
 
@@ -59,17 +59,46 @@ export const sitio = async (id) => (await leerUna('sitio', { id }, 'datos'))?.da
 
 const cuenta = (u) => ({ uid: u.id, email: u.email, nombre: u.user_metadata?.nombre || '' });
 
-/** Usuario de la sesión según el token "Authorization: Bearer ..." o null (Supabase revisa la firma y que siga vigente). */
+// Llaves públicas con que Supabase firma las sesiones (se renuevan solas; se piden de nuevo si aparece una desconocida).
+let llavesCache = { llaves: {}, vence: 0 };
+async function llavePublica(kid) {
+  if (!llavesCache.llaves[kid] || llavesCache.vence < Date.now()) {
+    const { url } = conexion();
+    const r = await fetch(`${url}/auth/v1/.well-known/jwks.json`);
+    if (!r.ok) throw new Error('No se pudieron leer las llaves de Supabase Auth');
+    const { keys } = await r.json();
+    llavesCache = { llaves: Object.fromEntries(keys.map(k => [k.kid, k])), vence: Date.now() + 10 * 60 * 1000 };
+  }
+  const jwk = llavesCache.llaves[kid];
+  return jwk && crypto.subtle.importKey('jwk', jwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+}
+
+const desdeB64url = (t) => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+const leerJson = (t) => JSON.parse(new TextDecoder().decode(desdeB64url(t)));
+
+/** Revisa un token de sesión de Supabase (firma, emisor, audiencia y vigencia) y devuelve la cuenta. */
+export async function verificarToken(token) {
+  const [h, p, firma] = String(token).split('.');
+  const cabecera = leerJson(h);
+  const datos = leerJson(p);
+  if (cabecera.alg !== 'ES256') throw new Error('Token con algoritmo inválido');
+  const llave = await llavePublica(cabecera.kid);
+  if (!llave || !await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, llave, desdeB64url(firma), new TextEncoder().encode(h + '.' + p))) {
+    throw new Error('Firma inválida');
+  }
+  if (datos.iss !== conexion().url + '/auth/v1') throw new Error(`Token de otro proyecto (${datos.iss})`);
+  if (datos.aud !== 'authenticated' || datos.role !== 'authenticated') throw new Error('Token sin sesión de cuenta');
+  if (!(datos.exp > Date.now() / 1000)) throw new Error('Token vencido');
+  if (typeof datos.sub !== 'string' || !datos.sub) throw new Error('Token sin usuario');
+  return { uid: datos.sub, email: datos.email, nombre: datos.user_metadata?.nombre || '' };
+}
+
+/** Usuario de la sesión según el token "Authorization: Bearer ..." o null. */
 export async function usuarioDe(request) {
   const token = (request.headers.get('authorization') || '').replace(/^Bearer /, '');
   if (!token) return null;
-  try {
-    const { url, cabeceras } = conexion();
-    const r = await fetch(`${url}/auth/v1/user`, { headers: { apikey: cabeceras.apikey, Authorization: 'Bearer ' + token } });
-    if (!r.ok) { console.warn('Sesión rechazada:', r.status); return null; }
-    return cuenta(await r.json());
-  } catch (e) {
-    console.warn('Sesión rechazada:', e.message);
+  try { return await verificarToken(token); } catch (e) {
+    console.warn('Sesión rechazada:', e.message); // sin el token: solo el motivo
     return null;
   }
 }
