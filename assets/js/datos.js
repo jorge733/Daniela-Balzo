@@ -16,7 +16,7 @@ const NM = (() => {
     onlineTexto: 'Aprende a coser a tu ritmo, desde tu casa, con clases en video que puedes ver cuando quieras.',
     correo: 'moradenegro@gmail.com',
     telefono: '+56 9 3370 1311',
-    instagram: 'moradenegro',
+    instagram: 'negramora.cl',
     direccion: 'La Reina, a pasos del metro Francisco Bilbao (L4)'
   };
 
