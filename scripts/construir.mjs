@@ -1,4 +1,4 @@
-/* Arma dist/ con solo lo público del sitio, para Cloudflare Pages.  Uso: npm run build
+/* Arma dist/ con solo lo público del sitio, para Cloudflare Pages.  Uso: npm run build:cloudflare
    Así no se publican api/, scripts/, reglas de Firebase, README ni package.json. */
 import fs from 'node:fs/promises';
 import path from 'node:path';

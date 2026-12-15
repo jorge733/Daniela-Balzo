@@ -6,7 +6,7 @@
     "node": "24.x"
   },
   "scripts": {
-    "build": "node scripts/construir.mjs",
+    "build:cloudflare": "node scripts/construir.mjs",
     "emuladores": "firebase emulators:start --project demo-negramora --import=.emuladores --export-on-exit=.emuladores",
     "sembrar": "node scripts/sembrar.mjs",
     "dev": "node scripts/dev.mjs",
