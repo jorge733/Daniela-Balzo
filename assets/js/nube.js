@@ -215,7 +215,13 @@ export async function subirArchivo(ruta, archivo, alAvanzar = () => {}) {
 }
 /** Enlace fijo de un archivo público (portadas y fotos). */
 export const urlPublica = async (ruta) => sb.storage.from('publico').getPublicUrl(ruta).data.publicUrl;
-export const borrarArchivo = (ruta) => sb.storage.from(bucket(ruta)).remove([ruta]).catch(() => {});
+/** Borra un archivo por su ruta (fotos/…, cursos/…) o por su enlace público de Supabase. Otros enlaces no se tocan. */
+export function borrarArchivo(ruta) {
+  const enlace = /\/storage\/v1\/object\/public\/([^/]+)\/([^?#]+)/.exec(ruta || '');
+  if (/^https?:/.test(ruta || '') && !enlace) return Promise.resolve();
+  const [cubo, nombre] = enlace ? [enlace[1], decodeURIComponent(enlace[2])] : [bucket(ruta), ruta];
+  return sb.storage.from(cubo).remove([nombre]).catch(() => {});
+}
 
 // ---------- Servidor (/api) ----------
 

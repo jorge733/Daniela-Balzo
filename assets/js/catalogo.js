@@ -1,6 +1,6 @@
 /* Catálogo de productos (bananos, alforjas, estuches, billeteras…), editable desde el panel.
-   Los valores originales son los del Catálogo 2026 en PDF; lo que Daniela guarda vive en Firestore
-   (sitio/catalogo) y se lee con la API REST, igual que las clases presenciales.
+   Los valores originales son los del Catálogo 2026 en PDF; lo que Daniela guarda vive en Supabase
+   (tabla sitio, fila catalogo) y se lee con la API REST, igual que las clases presenciales.
    Se compra por WhatsApp: cada producto tiene su botón con el mensaje ya escrito. */
 
 const NMK = (() => {
@@ -116,24 +116,13 @@ const NMK = (() => {
         : '<section class="banda"><div class="wrap"><p class="vacio">Pronto habrá productos en el catálogo.</p></div></section>'));
   }
 
-  // ---------- Lectura desde Firestore (API REST, sin cargar Firebase) ----------
-  function valor(v) {
-    if ('stringValue' in v) return v.stringValue;
-    if ('integerValue' in v) return Number(v.integerValue);
-    if ('doubleValue' in v) return v.doubleValue;
-    if ('booleanValue' in v) return v.booleanValue;
-    if ('arrayValue' in v) return (v.arrayValue.values || []).map(valor);
-    if ('mapValue' in v) return Object.fromEntries(Object.entries(v.mapValue.fields || {}).map(([k, x]) => [k, valor(x)]));
-    return null;
-  }
+  // ---------- Lectura desde Supabase (API REST, sin cargar supabase-js) ----------
   const script = document.currentScript;
   async function cargar() {
-    const { FIREBASE, EMULADORES } = await import(new URL('config.js', script.src));
-    const r = await fetch((EMULADORES ? 'http://127.0.0.1:8080' : 'https://firestore.googleapis.com') +
-      `/v1/projects/${FIREBASE.projectId}/databases/(default)/documents/sitio/catalogo`);
-    const lista = r.ok ? (await r.json()).fields?.lista : null;
-    if (lista) {
-      catalogo = valor(lista);
+    const { leerSitio } = await import(new URL('config.js', script.src));
+    const lista = (await leerSitio('catalogo'))?.lista;
+    if (Array.isArray(lista)) {
+      catalogo = lista;
       try { sessionStorage.setItem('nm_catalogo', JSON.stringify(catalogo)); } catch (e) {}
     }
     pintar();
