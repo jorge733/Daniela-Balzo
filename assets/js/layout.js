@@ -45,6 +45,7 @@
             ${enlace('patrones', 'Todos los patrones', 'patrones')}
             ${CATEGORIAS_PATRONES.map(([id, nombre]) => `<a href="patrones#${id}">${nombre}</a>`).join('')}
           </div></details>
+          ${enlace('catalogo', 'Catálogo', 'catalogo')}
           <details data-ir="vestuario"><summary>Portafolio</summary><div>
             ${enlace('vestuario', 'Vestuario', 'vestuario')}
             ${enlace('accesorios', 'Accesorios', 'accesorios')}
@@ -77,6 +78,7 @@
             <li><a href="cursos">Cursos presenciales</a></li>
             <li><a href="cursos-online">Cursos online</a></li>
             <li><a href="patrones">Patrones</a></li>
+            <li><a href="catalogo">Catálogo</a></li>
             <li><a href="vestuario">Portafolio</a></li>
             <li><a href="talleres">Talleres realizados</a></li>
             <li><a href="aula">Mis cursos</a></li>

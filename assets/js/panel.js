@@ -1,7 +1,7 @@
 /* Panel privado de Daniela.
    Pensado para usarse sin conocimientos técnicos: una cosa a la vez, palabras simples,
    botones grandes y confirmación antes de borrar.
-   Secciones: #inicio, #cursos, #curso/<id>, #patrones, #patron/<id>, #presenciales, #presencial/<id>, #talleres, #paginas, #pagina/<id>, #ventas */
+   Secciones: #inicio, #cursos, #curso/<id>, #patrones, #patron/<id>, #presenciales, #presencial/<id>, #talleres, #catalogo, #categoria/<id>, #paginas, #pagina/<id>, #ventas */
 import * as nube from './nube.js';
 
 const { esc, clp } = NM;
@@ -19,6 +19,7 @@ const ICO = {
   textos: svg('<path d="M4 6h16M4 12h10M4 18h13"/>'),
   presencial: svg('<path d="M6 3v8a6 6 0 0 0 12 0V3"/><path d="M4 21h16"/><circle cx="12" cy="11" r="2"/>'),
   talleres: svg('<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M14.5 14.3A5 5 0 0 1 21 19"/>'),
+  catalogo: svg('<path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>'),
   ventas: svg('<rect x="2" y="6" width="20" height="13" rx="2"/><circle cx="12" cy="12.5" r="2.5"/><path d="M6 10v.01M18 15v.01"/>'),
   mas: svg('<path d="M12 5v14M5 12h14"/>'),
   ok: svg('<path d="m5 12 5 5 9-10"/>'),
@@ -120,6 +121,7 @@ const SECCIONES = [
   ['patrones', 'Patrones', ICO.pdf],
   ['presenciales', 'Clases presenciales', ICO.presencial],
   ['talleres', 'Talleres realizados', ICO.talleres],
+  ['catalogo', 'Catálogo', ICO.catalogo],
   ['paginas', 'Mis páginas', ICO.paginas],
   ['ventas', 'Mis ventas', ICO.ventas]
 ];
@@ -236,6 +238,7 @@ async function inicio() {
       <a class="accion" href="#patrones">${ICO.pdf}<b>Mis patrones en PDF</b><span>Crear un patrón, subir sus fotos y su PDF.</span></a>
       <a class="accion" href="#presenciales">${ICO.presencial}<b>Cambiar mis clases presenciales</b><span>Precios, horarios, textos y fotos.</span></a>
       <a class="accion" href="#talleres">${ICO.talleres}<b>Cambiar mis talleres realizados</b><span>Agregar un taller, sus textos y sus fotos.</span></a>
+      <a class="accion" href="#catalogo">${ICO.catalogo}<b>Mi catálogo</b><span>Productos para vender por WhatsApp: precios, fotos y vendidos.</span></a>
       <a class="accion" href="#paginas">${ICO.paginas}<b>Cambiar mis páginas</b><span>Textos y fotos de cada página, tu portafolio y tus datos de contacto.</span></a>
       <a class="accion" href="#ventas">${ICO.ventas}<b>Ver mis ventas</b><span>Quién compró, qué curso o patrón y cuándo.</span></a>
     </div>`);
@@ -1344,6 +1347,297 @@ function pintarTalleres(lista) {
   });
 }
 
+// ---------- Catálogo de productos ----------
+// Categorías (bananos, estuches…) con su precio y descripción, y dentro sus productos con fotos.
+// Todo vive en sitio/catalogo; los valores originales son los del catálogo en PDF (catalogo.js).
+const listaCatalogo = async () => (await nube.contenido('catalogo')) || copia(NMK.CATALOGO);
+const guardarCatalogo = async (lista) => {
+  await nube.guardarContenido('catalogo', lista);
+  try { sessionStorage.removeItem('nm_catalogo'); } catch (x) {}
+};
+const fotoCategoria = (c) => NMK.foto(c.portada || c.items?.[0]?.fotos?.[0]);
+
+async function catalogo() {
+  cargando('catalogo');
+  const lista = await listaCatalogo();
+  marco('catalogo', `
+    <div class="panel-barra">
+      <h2 class="panel-titulo">Mi catálogo</h2>
+      <a class="btn btn-borde btn-chico" href="catalogo" target="_blank" rel="noopener">${ICO.ojo} Ver cómo se ve</a>
+      <button class="btn" type="button" id="nueva-categoria">${ICO.mas} Agregar una categoría</button>
+    </div>
+    <p class="ayuda">${ICO.ayuda}<span>Tus productos para vender por WhatsApp, agrupados por categoría (bananos, estuches, billeteras…). Haz clic en una categoría para cambiar su precio y descripción, y para agregar, quitar o marcar como vendidos sus productos. Con las flechas cambias el orden en que aparecen.</span></p>
+    <ul class="lista-cursos lista-orden">${lista.map((c, k) => `<li>
+      <a class="curso-fila" href="#categoria/${encodeURIComponent(c.id)}">
+        <img src="${esc(fotoCategoria(c))}" alt="">
+        <div>
+          <b>${esc(c.titulo)}</b>
+          <span class="curso-datos">${c.precio ? esc(c.precio) + ' · ' : ''}${(c.items || []).length} ${(c.items || []).length === 1 ? 'producto' : 'productos'}${(c.items || []).some(p => p.vendido) ? ` (${c.items.filter(p => p.vendido).length} vendidos)` : ''}</span>
+          ${c.visible !== false ? `<span class="estado estado-ok">${ICO.ok} En tu página</span>` : '<span class="estado">Oculta (no se muestra)</span>'}
+        </div>
+        <span class="btn btn-borde btn-chico">Abrir</span>
+      </a>
+      <div class="clase-mover">
+        <button type="button" class="icono" data-subir="${k}" ${k === 0 ? 'disabled' : ''} aria-label="Mover ${esc(c.titulo)} hacia arriba">${ICO.arriba}</button>
+        <button type="button" class="icono" data-bajar="${k}" ${k === lista.length - 1 ? 'disabled' : ''} aria-label="Mover ${esc(c.titulo)} hacia abajo">${ICO.abajo}</button>
+      </div>
+    </li>`).join('')}</ul>
+    <p class="ayuda-chica">Los textos de arriba de la página y de "¿Cómo comprar?" se cambian en <a href="#pagina/catalogo">Mis páginas › Catálogo</a>.</p>`);
+
+  const mover = async (j, k) => {
+    [lista[j], lista[k]] = [lista[k], lista[j]];
+    try { await guardarCatalogo(lista); avisar('Orden guardado'); catalogo(); }
+    catch (x) { avisar('No se pudo guardar. Revisa tu internet y vuelve a intentarlo.', 'error'); }
+  };
+  document.querySelectorAll('[data-subir]').forEach(b => b.onclick = () => mover(Number(b.dataset.subir), Number(b.dataset.subir) - 1));
+  document.querySelectorAll('[data-bajar]').forEach(b => b.onclick = () => mover(Number(b.dataset.bajar), Number(b.dataset.bajar) + 1));
+  document.getElementById('nueva-categoria').onclick = async () => {
+    const id = 'categoria-' + Date.now().toString(36);
+    lista.push({ id, titulo: 'Mi categoría nueva', precio: '', visible: false, portada: '', destacado: '', detalles: '', items: [] });
+    try {
+      await guardarCatalogo(lista);
+      avisar('Categoría creada. Ahora agrégale productos.');
+      location.hash = 'categoria/' + id;
+    } catch (x) { avisar('No se pudo crear. Revisa tu internet y vuelve a intentarlo.', 'error'); }
+  };
+}
+
+async function editarCategoria(id) {
+  cargando('catalogo');
+  const lista = await listaCatalogo();
+  const c = lista.find(x => x.id === id);
+  if (!c) {
+    marco('catalogo', '<div class="vacio"><p>Esta categoría ya no existe.</p><a class="btn" href="#catalogo">Volver a mi catálogo</a></div>');
+    return;
+  }
+  c.items = c.items || [];
+  c.items.forEach(p => { p.fotos = p.fotos || []; });
+  pintarCategoria(lista, c);
+}
+
+function pintarCategoria(lista, c) {
+  const zona = marco('catalogo', `
+    <a class="volver" href="#catalogo">${ICO.volver} Volver a mi catálogo</a>
+    <div class="panel-barra">
+      <h2 class="panel-titulo" id="titulo-editor">${esc(c.titulo)}</h2>
+      <a class="btn btn-borde btn-chico" href="catalogo#${esc(c.id)}" target="_blank" rel="noopener">${ICO.ojo} Ver cómo se ve</a>
+    </div>
+    <p class="ayuda">${ICO.ayuda}<span>Cambia lo que quieras y toca <b>Guardar cambios</b>. Las fotos se guardan solas apenas terminan de subir. Cuando vendas un producto, márcalo como <b>vendido</b>: sigue apareciendo, en gris, o lo puedes quitar.</span></p>
+
+    <form id="f-categoria" class="editor" novalidate>
+      <section class="paso">
+        <h3><span class="num">1</span> La categoría</h3>
+        <label>Nombre<input name="titulo" value="${esc(c.titulo)}" maxlength="120" required></label>
+        <label>Precio<input name="precio" value="${esc(c.precio)}" maxlength="60" placeholder="Ej: $15.000">
+          <small>Como quieras que se lea: "$15.000", "$10.000 - $12.000" o "$7.000, 2 x $10.000". Los productos sin precio propio muestran este.</small></label>
+        <label>Lo principal<textarea name="destacado" rows="3" maxlength="1000">${esc(c.destacado)}</textarea>
+          <small>Va en negrita debajo del precio. Una idea por línea. Ej: "Fuelle y 2 bolsillos con cierre."</small></label>
+        <label>Detalles<textarea name="detalles" rows="5" maxlength="2000">${esc(c.detalles)}</textarea>
+          <small>Uno por línea: materiales, medidas, terminaciones…</small></label>
+        <div>
+          <p class="etiqueta-campo">Foto de la categoría (opcional)</p>
+          <div class="recuadro-foto">
+            ${c.portada ? `<img src="${esc(NMK.foto(c.portada))}" alt="">` : '<span class="estado">Sin foto: se ve solo el texto</span>'}
+            <label class="btn btn-borde btn-chico">${ICO.foto} ${c.portada ? 'Cambiar foto' : 'Subir foto'}<input type="file" accept="image/*" id="subir-portada" hidden></label>
+            ${c.portada ? `<button class="btn btn-borde btn-chico" type="button" id="quitar-portada">${ICO.basura} Quitar</button>` : ''}
+          </div>
+        </div>
+        <label class="interruptor">
+          <input type="checkbox" name="visible" ${c.visible !== false ? 'checked' : ''}>
+          <span class="pista" aria-hidden="true"></span>
+          <span><b>Mostrar esta categoría en mi página</b><br><small>Si está apagado, la categoría y sus productos no aparecen en el catálogo.</small></span>
+        </label>
+      </section>
+
+      <h3 class="panel-titulo">Productos <span class="contador">${c.items.length}</span></h3>
+      ${c.items.map((p, k) => `<section class="paso producto-editar" data-k="${k}">
+        <div class="clase-cabeza">
+          <h3>${esc(p.nombre || 'Producto ' + (k + 1))}${p.vendido ? ' <span class="estado">Vendido</span>' : ''}</h3>
+          <div class="clase-mover">
+            <button type="button" class="icono" data-subir-item="${k}" ${k === 0 ? 'disabled' : ''} aria-label="Mover el producto ${k + 1} hacia arriba">${ICO.arriba}</button>
+            <button type="button" class="icono" data-bajar-item="${k}" ${k === c.items.length - 1 ? 'disabled' : ''} aria-label="Mover el producto ${k + 1} hacia abajo">${ICO.abajo}</button>
+            <button type="button" class="icono peligro" data-quitar-item="${k}" aria-label="Quitar el producto ${k + 1}">${ICO.basura}</button>
+          </div>
+        </div>
+        <label>Nombre<input name="nombre" data-k="${k}" value="${esc(p.nombre)}" maxlength="120"></label>
+        <label>Precio (opcional)
+          <span class="campo-precio"><span>$</span><input name="precio-item" data-k="${k}" inputmode="numeric" value="${p.precio ? precioTexto(p.precio) : ''}"></span>
+          <small>Si lo dejas vacío, se muestra el precio de la categoría${c.precio ? ` (${esc(c.precio)})` : ''}.</small></label>
+        <label>Detalle (opcional)<input name="detalle" data-k="${k}" value="${esc(p.detalle)}" maxlength="200" placeholder="Ej: Talla M"></label>
+        <label class="interruptor">
+          <input type="checkbox" name="vendido" data-k="${k}" ${p.vendido ? 'checked' : ''}>
+          <span class="pista" aria-hidden="true"></span>
+          <span><b>Ya se vendió</b><br><small>Se ve en gris y sin el botón para comprarlo.</small></span>
+        </label>
+        <div>
+          <p class="etiqueta-campo">Fotos <span class="contador">${p.fotos.length}</span></p>
+          ${p.fotos.length ? `<div data-fotos-item="${k}">${listaFotos(p.fotos, j => `${k}/${j}`)}</div>` : ''}
+          <label class="btn btn-borde subir-archivo">${ICO.foto} Subir fotos<input type="file" accept="image/*" multiple data-subir-fotos="${k}" hidden></label>
+          <div class="subida" hidden><div class="progreso"><span></span></div><p></p></div>
+        </div>
+      </section>`).join('')}
+      <button class="btn btn-borde" type="button" id="agregar-producto">${ICO.mas} Agregar un producto</button>
+
+      <section class="paso paso-peligro">
+        <h3>Eliminar la categoría</h3>
+        <p class="ayuda-chica">Si solo quieres dejar de mostrarla por un tiempo, es mejor ocultarla (en el paso 1). Eliminar la borra para siempre, con todos sus productos.</p>
+        <button class="btn btn-borde btn-peligro-borde" type="button" id="borrar-categoria">${ICO.basura} Eliminar esta categoría</button>
+      </section>
+
+      <div class="barra-guardar">
+        <span id="estado-guardado">${ICO.ok} Todo guardado</span>
+        <button class="btn btn-grande" type="submit">Guardar cambios</button>
+      </div>
+    </form>`);
+
+  const f = zona.querySelector('#f-categoria');
+  marcarSucio(false);
+
+  const leer = () => {
+    c.titulo = f.titulo.value.trim() || 'Categoría sin nombre';
+    ['precio', 'destacado', 'detalles'].forEach(k => { c[k] = f[k].value.trim(); });
+    c.visible = f.visible.checked;
+    f.querySelectorAll('[name=nombre]').forEach(i => { c.items[i.dataset.k].nombre = i.value.trim() || 'Producto sin nombre'; });
+    f.querySelectorAll('[name=detalle]').forEach(i => { c.items[i.dataset.k].detalle = i.value.trim(); });
+    f.querySelectorAll('[name=precio-item]').forEach(i => { c.items[i.dataset.k].precio = soloDigitos(i.value); });
+    f.querySelectorAll('[name=vendido]').forEach(i => { c.items[i.dataset.k].vendido = i.checked; });
+  };
+  const guardar = async (texto = 'Cambios guardados. Ya se ven en tu página.') => {
+    try {
+      await guardarCatalogo(lista);
+      marcarSucio(false);
+      if (texto) avisar(texto);
+      return true;
+    } catch (x) {
+      avisar('No se pudo guardar. Revisa tu internet y vuelve a intentarlo.', 'error');
+      return false;
+    }
+  };
+  const guardarYRepintar = async (texto) => { if (await guardar(texto)) pintarCategoria(lista, c); };
+
+  f.addEventListener('input', (e) => {
+    if (e.target.type === 'file') return;
+    marcarSucio(true);
+    if (e.target.name === 'titulo') document.getElementById('titulo-editor').textContent = e.target.value || 'Categoría sin nombre';
+  });
+  f.querySelectorAll('[name=precio-item]').forEach(i => i.addEventListener('blur', () => { const n = soloDigitos(i.value); i.value = n ? precioTexto(n) : ''; }));
+  f.addEventListener('submit', (e) => { e.preventDefault(); leer(); guardar(); });
+
+  // Foto de la categoría
+  document.getElementById('subir-portada').onchange = async (e) => {
+    const archivo = e.target.files[0];
+    e.target.value = '';
+    if (!archivo || await esperarSubidaFoto()) return;
+    avisar('Subiendo la foto…');
+    subiendo++;
+    try {
+      const url = await subirFotoPublica(archivo);
+      subiendo--;
+      if (!url) return;
+      leer();
+      const anterior = c.portada;
+      c.portada = url;
+      if (await guardar('Foto subida y guardada')) { borrarFotoSubida(anterior); pintarCategoria(lista, c); }
+    } catch (x) {
+      subiendo = Math.max(0, subiendo - 1);
+      avisar('No se pudo subir la foto. Intenta de nuevo.', 'error');
+    }
+  };
+  document.getElementById('quitar-portada')?.addEventListener('click', async () => {
+    if (!await confirmar({ titulo: '¿Quitar la foto de la categoría?', texto: 'Arriba de los productos se verá solo el texto.', si: 'Sí, quitarla', no: 'No', peligro: true })) return;
+    leer();
+    const anterior = c.portada;
+    c.portada = '';
+    if (await guardar('Foto quitada')) { borrarFotoSubida(anterior); pintarCategoria(lista, c); }
+  });
+
+  // Productos
+  document.getElementById('agregar-producto').onclick = async () => {
+    if (await esperarSubidaFoto()) return;
+    leer();
+    c.items.push({ nombre: 'Producto nuevo', precio: 0, detalle: '', fotos: [], vendido: false });
+    await guardarYRepintar('Producto agregado al final. Ponle nombre y súbele fotos.');
+    f.ownerDocument.querySelector('.producto-editar:last-of-type')?.scrollIntoView({ block: 'center' });
+  };
+  const mover = async (j, k) => { if (await esperarSubidaFoto()) return; leer(); [c.items[j], c.items[k]] = [c.items[k], c.items[j]]; guardarYRepintar('Orden guardado'); };
+  f.querySelectorAll('[data-subir-item]').forEach(b => b.onclick = () => mover(Number(b.dataset.subirItem), Number(b.dataset.subirItem) - 1));
+  f.querySelectorAll('[data-bajar-item]').forEach(b => b.onclick = () => mover(Number(b.dataset.bajarItem), Number(b.dataset.bajarItem) + 1));
+  f.querySelectorAll('[data-quitar-item]').forEach(b => b.onclick = async () => {
+    if (await esperarSubidaFoto()) return;
+    leer();
+    const k = Number(b.dataset.quitarItem);
+    const p = c.items[k];
+    if (!await confirmar({ titulo: '¿Quitar este producto?', texto: `Vas a quitar <b>"${esc(p.nombre)}"</b> y sus fotos del catálogo. Esto no se puede deshacer.`, si: 'Sí, quitarlo', no: 'No, dejarlo', peligro: true })) return;
+    c.items.splice(k, 1);
+    if (await guardar('Producto quitado')) { p.fotos.forEach(borrarFotoSubida); pintarCategoria(lista, c); }
+  });
+
+  // Fotos de cada producto
+  f.querySelectorAll('[data-quitar-foto]').forEach(b => b.onclick = async () => {
+    if (await esperarSubidaFoto()) return;
+    const [k, j] = b.dataset.quitarFoto.split('/').map(Number);
+    if (!await confirmar({ titulo: '¿Quitar esta foto?', texto: 'La foto deja de verse en el catálogo.', si: 'Sí, quitarla', no: 'No', peligro: true })) return;
+    leer();
+    const [quitada] = c.items[k].fotos.splice(j, 1);
+    if (await guardar('Foto quitada')) { borrarFotoSubida(quitada); pintarCategoria(lista, c); }
+  });
+  const moverFoto = async (k, desde, hasta) => {
+    if (await esperarSubidaFoto()) return;
+    leer();
+    moverEn(c.items[k].fotos, desde, hasta);
+    guardarYRepintar('Orden guardado');
+  };
+  f.querySelectorAll('[data-mover-foto]').forEach(b => b.onclick = () => {
+    const [k, j, d] = b.dataset.moverFoto.split('/').map(Number);
+    moverFoto(k, j, j + d);
+  });
+  f.querySelectorAll('[data-fotos-item]').forEach(caja => {
+    const k = Number(caja.dataset.fotosItem);
+    arrastrarParaOrdenar(caja.querySelector('.galeria-editar'), (desde, hasta) => moverFoto(k, desde, hasta));
+  });
+  f.querySelectorAll('[data-subir-fotos]').forEach(inp => inp.onchange = async () => {
+    const archivos = [...inp.files];
+    inp.value = '';
+    if (!archivos.length || await esperarSubidaFoto()) return;
+    const k = Number(inp.dataset.subirFotos);
+    const caja = inp.closest('div').querySelector('.subida');
+    const barra = caja.querySelector('.progreso span');
+    caja.hidden = false;
+    subiendo++;
+    const nuevas = [];
+    try {
+      for (const [n, archivo] of archivos.entries()) {
+        caja.querySelector('p').innerHTML = `<b>Subiendo foto ${n + 1} de ${archivos.length}…</b> No cierres esta página hasta que termine.`;
+        barra.style.width = Math.round(100 * n / archivos.length) + '%';
+        const url = await subirFotoPublica(archivo);
+        if (url) nuevas.push(url);
+      }
+    } catch (x) {
+      avisar('No se pudieron subir todas las fotos. Revisa tu internet y vuelve a intentarlo.', 'error');
+    }
+    subiendo = Math.max(0, subiendo - 1);
+    caja.hidden = true;
+    if (!nuevas.length) return;
+    leer();
+    c.items[k].fotos.push(...nuevas);
+    await guardarYRepintar(nuevas.length === 1 ? 'Foto subida y guardada' : `${nuevas.length} fotos subidas y guardadas`);
+  });
+
+  // Eliminar la categoría
+  document.getElementById('borrar-categoria').onclick = async () => {
+    const ok = await confirmar({ titulo: '¿Eliminar esta categoría?', texto: `Se borrará <b>"${esc(c.titulo)}"</b> con sus ${c.items.length} productos para siempre. Esto no se puede deshacer.`, si: 'Sí, eliminar para siempre', no: 'No, conservarla', peligro: true });
+    if (!ok) return;
+    const resto = lista.filter(x => x !== c);
+    try {
+      await guardarCatalogo(resto);
+      [c.portada, ...c.items.flatMap(p => p.fotos)].forEach(borrarFotoSubida);
+      marcarSucio(false);
+      avisar('Categoría eliminada');
+      location.hash = 'catalogo';
+    } catch (x) { avisar('No se pudo eliminar. Intenta de nuevo.', 'error'); }
+  };
+}
+
 // ---------- Mis páginas ----------
 // Textos y fotos de cada página. En el HTML van marcados con data-texto (y data-tipo si no son
 // texto simple); el valor original se lee de ese mismo HTML, así no se repite aquí.
@@ -1445,6 +1739,14 @@ const PAGINAS = [
     grupos: [
       ['Textos', [['talleres_etiqueta', 'Etiqueta chica'], ['talleres_titulo', 'Título'], ['talleres_texto', 'Texto', 'Cada taller con sus fotos se cambia en <a href="#talleres">Talleres realizados</a>.'], ['talleres_ctaTitulo', 'Frase final']]]
     ] },
+  { id: 'catalogo', nombre: 'Catálogo (textos)', archivo: 'catalogo', icono: ICO.catalogo,
+    descripcion: 'El texto de arriba de la página y "¿Cómo comprar?" con los envíos. Los productos están en Catálogo.',
+    grupos: [
+      ['Arriba de la página', [['catalogo_etiqueta', 'Etiqueta chica'], ['catalogo_titulo', 'Título'], ['catalogo_texto', 'Texto', 'Cada categoría con sus productos se cambia en <a href="#catalogo">Catálogo</a>.']]],
+      ['¿Cómo comprar?', [['catalogo_comoTitulo', 'Título'], ['catalogo_pasos', 'Pasos'],
+        ['catalogo_santiagoTitulo', 'Envíos en Santiago: título'], ['catalogo_santiagoTexto', 'Envíos en Santiago: texto'],
+        ['catalogo_regionesTitulo', 'Envíos a regiones: título'], ['catalogo_regionesTexto', 'Envíos a regiones: texto']]]
+    ] },
   portafolio('vestuario', 'Vestuario', 'vestuario'),
   portafolio('accesorios', 'Accesorios', 'accesorios'),
   portafolio('ilustracion', 'Ilustración textil', 'ilustracion-textil'),
@@ -1503,6 +1805,7 @@ async function paginas() {
       <a class="accion" href="#talleres">${ICO.talleres}<b>Talleres realizados</b><span>Cada taller con sus años, su texto y sus fotos.</span></a>
       <a class="accion" href="#cursos">${ICO.cursos}<b>Cursos online</b><span>Tus cursos en video, sus precios y sus fotos.</span></a>
       <a class="accion" href="#patrones">${ICO.pdf}<b>Patrones en PDF</b><span>Cada patrón con sus fotos, precio y PDF.</span></a>
+      <a class="accion" href="#catalogo">${ICO.catalogo}<b>Catálogo</b><span>Cada producto con su precio y sus fotos.</span></a>
     </div>`);
 }
 
@@ -1847,6 +2150,8 @@ async function mostrar() {
     else if (seccion === 'presencial' && id) await editarPresencial(decodeURIComponent(id));
     else if (seccion === 'presenciales') await presenciales();
     else if (seccion === 'talleres') await talleres();
+    else if (seccion === 'categoria' && id) await editarCategoria(decodeURIComponent(id));
+    else if (seccion === 'catalogo') await catalogo();
     else if (seccion === 'pagina' && id) await editarPagina(decodeURIComponent(id));
     else if (seccion === 'paginas' || seccion === 'textos') await paginas();
     else if (seccion === 'ventas') await ventas();
