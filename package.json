@@ -12,7 +12,8 @@
     "dev": "node scripts/dev.mjs",
     "admin": "node scripts/crear-admin.mjs --emuladores",
     "dev:vercel": "node scripts/dev-vercel.mjs",
-    "vendor": "node scripts/vendor.mjs"
+    "vendor": "node scripts/vendor.mjs",
+    "plantillas": "node scripts/plantillas-correo.mjs"
   },
   "dependencies": {
     "firebase-admin": "13.10.0"
