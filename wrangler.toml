@@ -10,3 +10,11 @@ compatibility_flags = ["nodejs_compat"]
 SUPABASE_URL = "https://kszelcuianhmwmnglbow.supabase.co"
 AVISO_CORREO = "moradenegro@gmail.com"
 AVISO_REMITENTE = "Negra Mora <avisos@negramora.cl>"
+
+# Producción (www.negramora.cl). En Pages, una sección [env.production] reemplaza [vars] completa:
+# hay que repetir aquí todas las variables de texto. Vistas previas y npm run dev usan [vars].
+[env.production.vars]
+SUPABASE_URL = "https://kszelcuianhmwmnglbow.supabase.co"
+AVISO_CORREO = "moradenegro@gmail.com"
+AVISO_REMITENTE = "Negra Mora <avisos@negramora.cl>"
+SITE_URL = "https://www.negramora.cl"
