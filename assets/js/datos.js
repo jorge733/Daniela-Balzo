@@ -1,5 +1,5 @@
 /* Datos fijos del sitio y utilidades comunes.
-   Los cursos, cuentas, compras y textos editables viven en Firebase (ver nube.js). */
+   Los cursos, cuentas, compras y textos editables viven en Supabase (ver nube.js). */
 
 const NM = (() => {
   // Textos que Daniela puede cambiar desde el panel (sitio/textos). Estos son los valores por defecto

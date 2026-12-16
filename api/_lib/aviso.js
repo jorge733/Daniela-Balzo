@@ -139,3 +139,6 @@ export async function avisarVenta(venta) {
     enviar('confirmación', { para: venta.correo ? [venta.correo] : [], responder: daniela[0], ...confirmacion(venta) })
   ]);
 }
+
+// Para las plantillas de los correos de cuentas de Supabase (scripts/plantillas-correo.mjs).
+export { marco, boton, parrafo, enlace, C };

@@ -177,7 +177,11 @@ if (curso && patron !== enPatron) {
       if (!u) {
         const correo = $('m-correo').value.trim();
         const clave = $('m-clave').value;
-        u = modoEntrar ? await nube.entrar(correo, clave) : await nube.crearCuenta($('m-nombre').value.trim(), correo, clave);
+        // El enlace para confirmar la cuenta vuelve a esta ficha con la compra abierta.
+        const volver = new URL(location.href);
+        volver.searchParams.set('comprar', '1');
+        volver.searchParams.delete('pago');
+        u = modoEntrar ? await nube.entrar(correo, clave) : await nube.crearCuenta($('m-nombre').value.trim(), correo, clave, volver.href);
       }
       if ((await nube.misCursos(u)).includes(curso.id)) { tiene = true; cerrar(); pintar(); return; }
       $('paso-cuenta').hidden = true;
@@ -187,12 +191,22 @@ if (curso && patron !== enPatron) {
     } catch (err) {
       $('paso-cuenta').hidden = false;
       $('paso-pagando').hidden = true;
-      if (err.code === 'auth/email-already-in-use') cambiarModo(true);
-      $('m-error').textContent = err.code ? nube.mensajeError(err) : (err.message || 'No pudimos conectar con Mercado Pago. Intenta de nuevo.');
+      if (err.code === 'user_already_exists') cambiarModo(true);
+      if (err.code === 'confirmar-correo') {
+        $('m-error').textContent = `Te enviamos un correo a ${$('m-correo').value.trim()} para confirmar tu cuenta. Ábrelo y volverás aquí para terminar la compra.`;
+      } else {
+        $('m-error').textContent = err.code ? nube.mensajeError(err) : (err.message || 'No pudimos conectar con Mercado Pago. Intenta de nuevo.');
+      }
     } finally {
       boton.disabled = false;
     }
   });
 
   pintar();
+
+  // Volviendo del enlace para confirmar la cuenta: ya con sesión, se abre la compra.
+  if (new URLSearchParams(location.search).get('comprar') === '1') {
+    history.replaceState(null, '', location.pathname + '?id=' + encodeURIComponent(curso.id));
+    if (nube.usuarioActual() && !tiene) abrir();
+  }
 }

@@ -1,20 +1,21 @@
-/* Configuración de Firebase y del modo de prueba.
-   Al crear el proyecto real, pega aquí los datos de "Configuración del proyecto > Tus apps"
-   en la consola de Firebase. En localhost el sitio usa siempre los emuladores. */
+/* Conexión con Supabase (base de datos, cuentas y archivos).
+   La clave publicable es pública a propósito: va en el navegador y lo que cada visitante puede
+   leer o escribir lo deciden las reglas de supabase/migrations/. La clave secreta solo va en el servidor. */
 
-const PRODUCCION = {
-  apiKey: 'AIzaSyDnwwzkxUP9jcPHCPJ4aIwzL76JZfilBe0',
-  authDomain: 'mora-82b69.firebaseapp.com',
-  projectId: 'mora-82b69',
-  storageBucket: 'mora-82b69.firebasestorage.app',
-  messagingSenderId: '951600126424',
-  appId: '1:951600126424:web:bbe71a9d653d8a8c627aad'
+export const SUPABASE = {
+  url: 'https://kszelcuianhmwmnglbow.supabase.co',
+  clave: 'sb_publishable_RhM-mFKDJi9XlC7BnI-Yow_1SAJ1mL2'
 };
 
-const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
+/** Lectura pública con la API REST, sin cargar la librería de Supabase (para las páginas del sitio). */
+export async function leerPublico(ruta) {
+  const r = await fetch(`${SUPABASE.url}/rest/v1/${ruta}`, { headers: { apikey: SUPABASE.clave } });
+  if (!r.ok) throw new Error('Supabase respondió ' + r.status);
+  return r.json();
+}
 
-export const EMULADORES = LOCAL;
-
-export const FIREBASE = LOCAL
-  ? { apiKey: 'demo', authDomain: 'demo-negramora.firebaseapp.com', projectId: 'demo-negramora', storageBucket: 'demo-negramora.appspot.com' }
-  : PRODUCCION;
+/** Datos de un documento del sitio (textos, galerias, presenciales, talleres) o null. */
+export async function leerSitio(id) {
+  const [fila] = await leerPublico(`sitio?id=eq.${encodeURIComponent(id)}&select=datos`);
+  return fila ? fila.datos : null;
+}

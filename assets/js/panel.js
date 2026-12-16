@@ -2170,7 +2170,6 @@ async function iniciar() {
     await nube.salir();
     return entrada('Esta cuenta no tiene acceso al panel.');
   }
-  await u.getIdToken(true); // trae la marca de administradora para poder subir archivos
   hashAnterior = '';
   window.onhashchange = mostrar;
   mostrar();

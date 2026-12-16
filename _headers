@@ -1,0 +1,12 @@
+# Encabezados de Cloudflare Pages (https://developers.cloudflare.com/pages/configuration/headers/)
+
+# Las vistas previas en *.pages.dev no se indexan en Google (solo el dominio propio).
+https://:project.pages.dev/*
+  X-Robots-Tag: noindex
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+
+/assets/img/*
+  Cache-Control: public, max-age=604800

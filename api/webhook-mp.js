@@ -13,7 +13,7 @@ export async function POST(request) {
   if (!firmaValida(request, id)) return json({ error: 'Firma inválida' }, 401);
 
   try {
-    const r = await registrarPago(await obtenerPago(id));
+    const r = await registrarPago(await obtenerPago(id, request));
     return json({ ok: true, ...r });
   } catch (e) {
     console.error('webhook-mp', id, e);

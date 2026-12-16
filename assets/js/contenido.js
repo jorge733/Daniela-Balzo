@@ -235,27 +235,11 @@ const NMC = (() => {
     if (c) abrirPago(c);
   });
 
-  // ---------- Lectura desde Firestore (API REST, sin cargar Firebase) ----------
-  function valor(v) {
-    if ('stringValue' in v) return v.stringValue;
-    if ('integerValue' in v) return Number(v.integerValue);
-    if ('doubleValue' in v) return v.doubleValue;
-    if ('booleanValue' in v) return v.booleanValue;
-    if ('arrayValue' in v) return (v.arrayValue.values || []).map(valor);
-    if ('mapValue' in v) return Object.fromEntries(Object.entries(v.mapValue.fields || {}).map(([k, x]) => [k, valor(x)]));
-    return null;
-  }
+  // ---------- Lectura desde Supabase (API REST, sin cargar la librería) ----------
   const script = document.currentScript;
   async function cargar() {
-    const { FIREBASE, EMULADORES } = await import(new URL('config.js', script.src));
-    const base = (EMULADORES ? 'http://127.0.0.1:8080' : 'https://firestore.googleapis.com') +
-      `/v1/projects/${FIREBASE.projectId}/databases/(default)/documents/sitio/`;
-    const leer = async (nombre) => {
-      const r = await fetch(base + nombre);
-      if (!r.ok) return null;
-      const lista = (await r.json()).fields?.lista;
-      return lista ? valor(lista) : null;
-    };
+    const { leerSitio } = await import(new URL('config.js', script.src));
+    const leer = async (nombre) => (await leerSitio(nombre))?.lista || null;
     const quiereTalleres = !!document.querySelector('[data-talleres]');
     const [p, t] = await Promise.all([leer('presenciales'), quiereTalleres ? leer('talleres') : null]);
     if (p) { presenciales = p; try { sessionStorage.setItem('nm_presenciales', JSON.stringify(p)); } catch (e) {} }

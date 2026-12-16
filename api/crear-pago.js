@@ -1,9 +1,8 @@
 /* POST /api/crear-pago -> { url }
    Curso online o patrón en PDF:  { curso }  (con sesión iniciada; da acceso al aula)
    Clase presencial:  { clase, nombre, correo, telefono, nota }  (sin cuenta; queda como inscripción)
-   El precio siempre sale de Firestore o de los valores originales, nunca del navegador. */
-import { FieldValue } from 'firebase-admin/firestore';
-import { db, usuarioDe } from './_lib/firebase.js';
+   El precio siempre sale de la base de datos o de los valores originales, nunca del navegador. */
+import { leerUna, insertar, usuarioDe } from './_lib/supabase.js';
 import { crearPreferencia } from './_lib/mercadopago.js';
 import { clasePresencial, enlaceClase } from './_lib/presenciales.js';
 import { json, error, cuerpo, sitio } from './_lib/util.js';
@@ -19,17 +18,16 @@ export async function POST(request) {
 
   const { curso: id } = datos;
   if (typeof id !== 'string' || !id) return error('Falta el curso.');
-  const doc = await db.collection('cursos').doc(id).get();
-  if (!doc.exists || !doc.data().publicado) return error('Este curso no está disponible.', 404);
-  const curso = { id, ...doc.data() };
+  const fila = await leerUna('cursos', { id }, 'datos');
+  if (!fila || !fila.datos.publicado) return error('Este curso no está disponible.', 404);
+  const curso = { id, ...fila.datos };
   if (!(curso.precio > 0)) return error('Este curso no tiene precio.');
   if (curso.tipo === 'patron' && !(curso.materiales || []).length) return error('Este patrón todavía no tiene su PDF. Escríbele a Daniela.', 409);
 
-  const acceso = await db.collection('accesos').doc(usuario.uid).get();
-  if (acceso.exists && acceso.data().cursos?.[id]) return error(curso.tipo === 'patron' ? 'Ya tienes este patrón.' : 'Ya tienes este curso.', 409);
+  if (await leerUna('accesos', { uid: usuario.uid, curso: id }, 'curso')) return error(curso.tipo === 'patron' ? 'Ya tienes este patrón.' : 'Ya tienes este curso.', 409);
 
   try {
-    const url = await crearPreferencia({ curso, usuario, base: sitio(request) });
+    const url = await crearPreferencia({ curso, usuario, base: sitio(request), request });
     return json({ url });
   } catch (e) {
     console.error('crear-pago', e);
@@ -51,15 +49,13 @@ async function pagarClase(request, datos) {
   if (telefono.replace(/\D/g, '').length < 8) return error('Escribe tu teléfono para que Daniela pueda coordinar contigo.');
 
   // La inscripción queda pendiente hasta que Mercado Pago confirme el pago.
-  const inscripcion = db.collection('inscripciones').doc();
-  await inscripcion.set({
-    estado: 'pendiente', creada: FieldValue.serverTimestamp(),
+  const inscripcion = await insertar('inscripciones', {
     clase: clase.id, titulo: clase.titulo, precio: clase.precio, volver: enlaceClase(clase),
     nombre, correo, telefono, nota: texto(datos.nota, 500)
   });
 
   try {
-    const url = await crearPreferencia({ clase, inscripcion: inscripcion.id, nombre, correo, base: sitio(request) });
+    const url = await crearPreferencia({ clase, inscripcion: inscripcion.id, nombre, correo, base: sitio(request), request });
     return json({ url });
   } catch (e) {
     console.error('crear-pago clase', e);

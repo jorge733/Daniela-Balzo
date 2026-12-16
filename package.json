@@ -6,12 +6,22 @@
     "node": "24.x"
   },
   "scripts": {
+    "build:cloudflare": "node scripts/construir.mjs",
     "emuladores": "firebase emulators:start --project demo-negramora --import=.emuladores --export-on-exit=.emuladores",
     "sembrar": "node scripts/sembrar.mjs",
     "dev": "node scripts/dev.mjs",
-    "admin": "node scripts/crear-admin.mjs --emuladores"
+    "admin": "node scripts/crear-admin.mjs --emuladores",
+    "dev:vercel": "node scripts/dev-vercel.mjs",
+    "vendor": "node scripts/vendor.mjs",
+    "plantillas": "node scripts/plantillas-correo.mjs"
   },
   "dependencies": {
     "firebase-admin": "13.10.0"
+  },
+  "devDependencies": {
+    "@supabase/supabase-js": "2.120.1",
+    "esbuild": "0.28.2",
+    "tus-js-client": "4.3.1",
+    "wrangler": "4.173.1"
   }
 }

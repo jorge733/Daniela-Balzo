@@ -1,6 +1,6 @@
-/* firebase-admin para las funciones del servidor.
-   En Vercel usa la cuenta de servicio de FIREBASE_SERVICE_ACCOUNT (JSON o JSON en base64).
-   En local (npm run dev) se conecta a los emuladores. */
+/* firebase-admin para los scripts de Node (sembrar.mjs y crear-admin.mjs). Las funciones de /api no lo usan:
+   usan api/_lib/firebase.js, que funciona en Cloudflare.
+   Con FIREBASE_SERVICE_ACCOUNT (JSON o JSON en base64) o, con FIRESTORE_EMULATOR_HOST, contra los emuladores. */
 import { initializeApp, getApps, cert } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
@@ -36,9 +36,3 @@ export const auth = getAuth();
 export const db = getFirestore();
 export const bucket = getStorage().bucket();
 
-/** Usuario de la sesión según el token "Authorization: Bearer ..." o null. */
-export async function usuarioDe(request) {
-  const token = (request.headers.get('authorization') || '').replace(/^Bearer /, '');
-  if (!token) return null;
-  try { return await auth.verifyIdToken(token); } catch (e) { return null; }
-}

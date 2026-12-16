@@ -9,3 +9,7 @@ Thumbs.db
 *-debug.log
 cuenta-servicio*.json
 scripts/.compartir.png
+dist/
+.wrangler/
+functions/_generado/
+.dev.vars

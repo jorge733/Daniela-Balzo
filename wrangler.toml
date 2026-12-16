@@ -1,0 +1,20 @@
+# Configuración de Cloudflare Pages
+name = "negramora"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Variables de texto (no secretas). Con este archivo, Cloudflare toma de aquí las de tipo Text
+# y no las del panel; los secretos (MP_ACCESS_TOKEN, SUPABASE_SECRET_KEY, …) sí van en el panel.
+[vars]
+SUPABASE_URL = "https://kszelcuianhmwmnglbow.supabase.co"
+AVISO_CORREO = "moradenegro@gmail.com"
+AVISO_REMITENTE = "Negra Mora <avisos@negramora.cl>"
+
+# Producción (www.negramora.cl). En Pages, una sección [env.production] reemplaza [vars] completa:
+# hay que repetir aquí todas las variables de texto. Vistas previas y npm run dev usan [vars].
+[env.production.vars]
+SUPABASE_URL = "https://kszelcuianhmwmnglbow.supabase.co"
+AVISO_CORREO = "moradenegro@gmail.com"
+AVISO_REMITENTE = "Negra Mora <avisos@negramora.cl>"
+SITE_URL = "https://www.negramora.cl"

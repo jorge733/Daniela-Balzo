@@ -108,16 +108,13 @@
   document.body.insertAdjacentHTML('beforeend', pie);
 
   // ---------- Textos editables desde el panel ----------
-  // Se leen con la API REST de Firestore (sin cargar Firebase en cada página) y se guardan
+  // Se leen con la API REST de Supabase (sin cargar la librería en cada página) y se guardan
   // por sesión para que no parpadeen al cambiar de página.
   NM.prepararTextos();
-  import(new URL('config.js', document.currentScript.src)).then(async ({ FIREBASE, EMULADORES }) => {
-    const base = EMULADORES ? 'http://127.0.0.1:8080' : 'https://firestore.googleapis.com';
-    const r = await fetch(`${base}/v1/projects/${FIREBASE.projectId}/databases/(default)/documents/sitio/textos`);
-    if (!r.ok) return;
-    const campos = (await r.json()).fields || {};
+  import(new URL('config.js', document.currentScript.src)).then(async ({ leerSitio }) => {
+    const datos = (await leerSitio('textos')) || {};
     const txt = {};
-    Object.keys(campos).forEach(k => { if (campos[k].stringValue) txt[k] = campos[k].stringValue; });
+    Object.keys(datos).forEach(k => { if (typeof datos[k] === 'string' && datos[k]) txt[k] = datos[k]; });
     NM.actualizarTextos(txt);
   }).catch(() => {});
 
